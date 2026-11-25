@@ -1,0 +1,14 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 50  # 50 Hz (dt = 20 ms)
+
+pg45_bts7960_controller:
+  ros__parameters:
+    motor_name: "pg45_sorter_joint"
+    encoder_cpr: 537.6
+    driver_type: "BTS7960"
+    max_pwm: 255
+    pid:
+      kp: 1.45
+      ki: 0.60
+      kd: 0.08

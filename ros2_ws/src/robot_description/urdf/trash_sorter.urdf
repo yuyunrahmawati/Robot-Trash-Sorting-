@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<robot name="robot_trash_sorting">
+  <link name="base_link"/>
+  <link name="sorter_arm_link"/>
+  <joint name="pg45_sorter_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="sorter_arm_link"/>
+    <origin xyz="0 0 0.15" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14" upper="3.14" effort="15.0" velocity="10.0"/>
+  </joint>
+</robot>
