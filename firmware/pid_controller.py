@@ -65,13 +65,13 @@ class BTS7960Driver:
 
 
 class PIDController:
-    """Pengendali PID diskrit untuk kecepatan/posisi motor PG45."""
+    """Pengendali PID diskrit untuk kecepatan/posisi motor PG45 (Tuned untuk konveyor pemilah)."""
 
     def __init__(
         self,
-        kp: float = 1.10,
-        ki: float = 0.35,
-        kd: float = 0.05,
+        kp: float = 1.45,
+        ki: float = 0.60,
+        kd: float = 0.08,
         out_min: float = -255.0,
         out_max: float = 255.0,
     ) -> None:
