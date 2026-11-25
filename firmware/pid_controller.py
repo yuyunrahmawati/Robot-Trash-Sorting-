@@ -5,7 +5,6 @@ Driver   : Dual H-Bridge BTS7960 (43A)
 """
 
 from dataclasses import dataclass
-from typing import Tuple
 
 
 @dataclass
@@ -63,3 +62,39 @@ class BTS7960Driver:
         if clamped > 0:
             return BTS7960Command(rpwm=pwm_val, lpwm=0, r_en=True, l_en=True)
         return BTS7960Command(rpwm=0, lpwm=pwm_val, r_en=True, l_en=True)
+
+
+class PIDController:
+    """Pengendali PID diskrit untuk kecepatan/posisi motor PG45."""
+
+    def __init__(
+        self,
+        kp: float = 1.10,
+        ki: float = 0.35,
+        kd: float = 0.05,
+        out_min: float = -255.0,
+        out_max: float = 255.0,
+    ) -> None:
+        self.kp = kp
+        self.ki = ki
+        self.kd = kd
+        self.out_min = out_min
+        self.out_max = out_max
+        self.integral = 0.0
+        self.prev_error = 0.0
+
+    def reset(self) -> None:
+        self.integral = 0.0
+        self.prev_error = 0.0
+
+    def update(self, setpoint: float, measurement: float, dt: float) -> float:
+        if dt <= 0.0:
+            raise ValueError("dt harus lebih besar dari 0")
+
+        error = setpoint - measurement
+        self.integral += error * dt
+        derivative = (error - self.prev_error) / dt
+        self.prev_error = error
+
+        output = (self.kp * error) + (self.ki * self.integral) + (self.kd * derivative)
+        return max(self.out_min, min(self.out_max, output))
