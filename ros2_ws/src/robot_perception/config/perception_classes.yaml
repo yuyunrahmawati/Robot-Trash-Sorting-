@@ -1,0 +1,10 @@
+# Konfigurasi Klasifikasi Sampah (High-Level Perception)
+model:
+  name: "yolo-trash-sorter-v1"
+  confidence_threshold: 0.75
+  classes:
+    - organic
+    - plastic
+    - metal
+    - paper
+    - hazard_b3

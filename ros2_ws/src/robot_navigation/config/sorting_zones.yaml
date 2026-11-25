@@ -1,0 +1,7 @@
+# Konfigurasi Trayektori & Posisi Pemilahan Sampah (Mid-Level)
+sorting_positions_deg:
+  organic: -60.0
+  anorganic_plastic: 0.0
+  anorganic_metal: 60.0
+  hazard_b3: 120.0
+conveyor_target_rpm: 120.0
