@@ -2,6 +2,7 @@
 Low-Level PID Controller untuk Robot Trash Sorting
 Aktuator : Motor DC Planetary Gear PG45 + Rotary Encoder
 Driver   : Dual H-Bridge BTS7960 (43A)
+Fitur    : Integrator Anti-Windup (Clamping & Back-Calculation)
 """
 
 from dataclasses import dataclass
@@ -65,7 +66,7 @@ class BTS7960Driver:
 
 
 class PIDController:
-    """Pengendali PID diskrit untuk kecepatan/posisi motor PG45 (Tuned untuk konveyor pemilah)."""
+    """Pengendali PID diskrit dengan Integrator Anti-Windup untuk motor PG45 & driver BTS7960."""
 
     def __init__(
         self,
@@ -74,12 +75,16 @@ class PIDController:
         kd: float = 0.08,
         out_min: float = -255.0,
         out_max: float = 255.0,
+        integral_limit: float = 180.0,
+        enable_anti_windup: bool = True,
     ) -> None:
         self.kp = kp
         self.ki = ki
         self.kd = kd
         self.out_min = out_min
         self.out_max = out_max
+        self.integral_limit = abs(integral_limit)
+        self.enable_anti_windup = enable_anti_windup
         self.integral = 0.0
         self.prev_error = 0.0
 
@@ -92,9 +97,49 @@ class PIDController:
             raise ValueError("dt harus lebih besar dari 0")
 
         error = setpoint - measurement
-        self.integral += error * dt
-        derivative = (error - self.prev_error) / dt
-        self.prev_error = error
+        candidate_integral = self.integral + (error * dt)
 
-        output = (self.kp * error) + (self.ki * self.integral) + (self.kd * derivative)
-        return max(self.out_min, min(self.out_max, output))
+        if self.enable_anti_windup:
+            # 1. Clamping batas maksimum akumulator integral
+            candidate_integral = max(
+                -self.integral_limit, min(self.integral_limit, candidate_integral)
+            )
+
+        derivative = (error - self.prev_error) / dt
+        unclamped_output = (
+            (self.kp * error) + (self.ki * candidate_integral) + (self.kd * derivative)
+        )
+
+        # 2. Conditional integration saat output PWM BTS7960 mengalami saturasi
+        if self.enable_anti_windup:
+            saturated_high = unclamped_output > self.out_max and error > 0
+            saturated_low = unclamped_output < self.out_min and error < 0
+            if not (saturated_high or saturated_low):
+                self.integral = candidate_integral
+        else:
+            self.integral = candidate_integral
+
+        self.prev_error = error
+        final_output = (
+            (self.kp * error) + (self.ki * self.integral) + (self.kd * derivative)
+        )
+        return max(self.out_min, min(self.out_max, final_output))
+
+
+if __name__ == "__main__":
+    encoder = PG45Encoder()
+    driver = BTS7960Driver()
+    pid = PIDController()
+
+    target_rpm = 120.0
+    measured_ticks = 90  # simulasi pembacaan encoder dalam dt = 0.02 s
+    dt = 0.02
+
+    current_rpm = encoder.ticks_to_rpm(measured_ticks, dt)
+    control_pwm = pid.update(target_rpm, current_rpm, dt)
+    cmd = driver.compute_pwm_channels(control_pwm)
+    print(
+        f"[Robot Trash Sorting] Target={target_rpm:.1f} RPM | "
+        f"PG45={current_rpm:.1f} RPM | PWM={control_pwm:.1f} | "
+        f"BTS7960(RPWM={cmd.rpwm}, LPWM={cmd.lpwm})"
+    )
