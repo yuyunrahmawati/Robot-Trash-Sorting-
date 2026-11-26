@@ -1,0 +1,28 @@
+name: robot-trash-sorting-ci
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/**"]
+    tags: ["v*"]
+
+jobs:
+  firmware-unit-test:
+    name: Low-Level PID (PG45 + BTS7960) Unit Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run PID & Anti-Windup Unit Tests
+        run: |
+          python -m unittest discover -s firmware/tests -p "test_*.py" -v
+
+      - name: Run PG45 + BTS7960 closed-loop smoke simulation
+        run: |
+          python firmware/pid_controller.py
