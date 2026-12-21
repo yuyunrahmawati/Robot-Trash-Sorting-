@@ -1,10 +1,12 @@
-# Konfigurasi Klasifikasi Sampah (High-Level Perception)
+# Konfigurasi Modul Atas Smart Trash-Sorting Bin (High-Level Perception — Tahap Lanjutan)
+# Mengadopsi konsep Automatic Smart Trash Bin dengan pemilahan otomatis ke kompartemen
+status: "planned_upper_module"
 model:
-  name: "yolo-trash-sorter-v1"
+  name: "smart-bin-trash-classifier-v1"
   confidence_threshold: 0.75
   classes:
     - organic
-    - plastic
-    - metal
+    - plastic_bottle
+    - metal_can
     - paper
-    - hazard_b3
+    - residual

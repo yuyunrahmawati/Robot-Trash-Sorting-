@@ -1,12 +1,45 @@
 <?xml version="1.0"?>
-<robot name="robot_trash_sorting">
+<robot name="robot_trash_sorting_mobile_base">
+  <!-- Mobile Base Patroli 3-Roda (Omni/Holonomic) + Dudukan Modul Smart Bin -->
   <link name="base_link"/>
-  <link name="sorter_arm_link"/>
-  <joint name="pg45_sorter_joint" type="revolute">
+  <link name="imu_bno055_link"/>
+  <link name="smart_bin_mount_link"/>
+
+  <link name="wheel_1_link"/>
+  <link name="wheel_2_link"/>
+  <link name="wheel_3_link"/>
+
+  <joint name="imu_bno055_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="sorter_arm_link"/>
-    <origin xyz="0 0 0.15" rpy="0 0 0"/>
-    <axis xyz="0 0 1"/>
-    <limit lower="-3.14" upper="3.14" effort="15.0" velocity="10.0"/>
+    <child link="imu_bno055_link"/>
+    <origin xyz="0 0 0.08" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="smart_bin_mount_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="smart_bin_mount_link"/>
+    <origin xyz="0 0 0.20" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 3 Motor DC PG45 (+ Encoder) bersudut 120 derajat -->
+  <joint name="pg45_wheel_1_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_1_link"/>
+    <origin xyz="0.20 0.0 0.05" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <joint name="pg45_wheel_2_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_2_link"/>
+    <origin xyz="-0.10 0.1732 0.05" rpy="0 0 2.0944"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <joint name="pg45_wheel_3_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_3_link"/>
+    <origin xyz="-0.10 -0.1732 0.05" rpy="0 0 -2.0944"/>
+    <axis xyz="0 1 0"/>
   </joint>
 </robot>

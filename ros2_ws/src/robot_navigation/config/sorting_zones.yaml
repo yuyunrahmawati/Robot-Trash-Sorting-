@@ -1,7 +1,10 @@
-# Konfigurasi Trayektori & Posisi Pemilahan Sampah (Mid-Level)
-sorting_positions_deg:
-  organic: -60.0
-  anorganic_plastic: 0.0
-  anorganic_metal: 60.0
-  hazard_b3: 120.0
-conveyor_target_rpm: 120.0
+# Konfigurasi Patroli Ruangan (Mid-Level Navigation — Mobile Base)
+patrol_mode: "autonomous_room_patrol"
+patrol_speed_rpm: 120.0
+heading_sensor: "IMU_BNO055"
+room_waypoints_m:
+  home_dock: [0.0, 0.0, 0.0]
+  point_a_corner: [2.0, 0.0, 1.57]
+  point_b_center: [2.0, 2.0, 3.14]
+  point_c_corridor: [0.0, 2.0, -1.57]
+stop_duration_per_waypoint_sec: 15.0

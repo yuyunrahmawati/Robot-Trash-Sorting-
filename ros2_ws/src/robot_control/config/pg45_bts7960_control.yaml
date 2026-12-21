@@ -1,14 +1,32 @@
 controller_manager:
   ros__parameters:
-    update_rate: 50  # 50 Hz (dt = 20 ms)
+    update_rate: 50  # 50 Hz (dt = 20 ms pada ESP32-S3)
 
-pg45_bts7960_controller:
+esp32_s3_mobile_base_controller:
   ros__parameters:
-    motor_name: "pg45_sorter_joint"
+    mcu: "ESP32-S3"
+    drive_type: "3-wheel-omni-patrol-base"
+    imu_sensor: "BNO055"
+    imu_i2c_pins:
+      sda: 18
+      scl: 46
+    wheels:
+      motor_1:
+        encoder_pins: [12, 13]
+        bts7960_pwm_pins: [4, 5]
+      motor_2:
+        encoder_pins: [14, 15]
+        bts7960_pwm_pins: [7, 6]
+      motor_3:
+        encoder_pins: [3, 21]
+        bts7960_pwm_pins: [11, 10]
     encoder_cpr: 537.6
     driver_type: "BTS7960"
+    power_voltage_v: 24.0
     max_pwm: 255
     pid:
       kp: 1.45
       ki: 0.60
       kd: 0.08
+      integral_limit: 180.0
+      anti_windup: true
