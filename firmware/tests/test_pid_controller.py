@@ -1,5 +1,11 @@
 import unittest
-from firmware.pid_controller import PG45Encoder, BTS7960Driver, PIDController
+from firmware.pid_controller import (
+    ESP32_S3_PINOUT,
+    PG45Encoder,
+    BTS7960Driver,
+    PIDController,
+    MobileBaseController,
+)
 
 
 class TestRobotTrashSortingPID(unittest.TestCase):
@@ -38,14 +44,34 @@ class TestRobotTrashSortingPID(unittest.TestCase):
             integral_limit=120.0,
             enable_anti_windup=True,
         )
-        # Simulasi motor PG45 tertahan beban berat (stall: measurement=0, setpoint=250 RPM)
+        # Simulasi roda motor PG45 tertahan hambatan lantai (stall: measurement=0, setpoint=250 RPM)
         for _ in range(100):
             out = pid.update(setpoint=250.0, measurement=0.0, dt=0.05)
             self.assertLessEqual(out, 255.0)
             self.assertGreaterEqual(out, -255.0)
 
-        # Pastikan integrator tidak membesar tak terbatas (terkunci oleh anti-windup)
+        # Pastikan integrator terkunci oleh anti-windup
         self.assertLessEqual(abs(pid.integral), 120.0)
+
+    def test_mobile_base_three_wheels_and_estop(self) -> None:
+        self.assertEqual(ESP32_S3_PINOUT["imu_bno055"], {"sda": 18, "scl": 46})
+        base = MobileBaseController()
+        rpms, cmds = base.step(
+            target_rpms=(120.0, 120.0, -120.0),
+            delta_ticks=(10, 10, -10),
+            dt=0.02,
+            imu_heading_deg=90.0,
+        )
+        self.assertEqual(len(rpms), 3)
+        self.assertEqual(len(cmds), 3)
+        self.assertGreater(cmds[0].rpwm, 0)
+        self.assertGreater(cmds[2].lpwm, 0)
+        self.assertEqual(base.heading_deg, 90.0)
+
+        stop_cmds = base.trigger_emergency_stop()
+        for cmd in stop_cmds:
+            self.assertEqual((cmd.rpwm, cmd.lpwm), (0, 0))
+            self.assertFalse(cmd.r_en or cmd.l_en)
 
 
 if __name__ == "__main__":

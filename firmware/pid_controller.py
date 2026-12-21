@@ -1,16 +1,31 @@
 """
-Low-Level PID Controller untuk Robot Trash Sorting
-Aktuator : Motor DC Planetary Gear PG45 + Rotary Encoder
-Driver   : Dual H-Bridge BTS7960 (43A)
-Fitur    : Integrator Anti-Windup (Clamping & Back-Calculation)
+Low-Level PID Controller untuk Mobile Base Patroli — Robot Trash Sorting
+Controller : ESP32-S3
+Aktuator   : 3x Motor DC Planetary Gear PG45 + Rotary Encoder (Roda Patroli 1-3)
+Driver     : 3x Dual H-Bridge BTS7960 (24V Power, 5V Logic)
+Sensor IMU : BNO055 (I2C: SDA=IO18, SCL=IO46)
+Fitur      : Integrator Anti-Windup (Clamping & Conditional Integration) + Hardware/Software E-Stop
 """
 
 from dataclasses import dataclass
+from typing import Dict, List, Tuple
+
+
+# Pemetaan pinout aktual ESP32-S3 sesuai Blok Diagram Sistem
+ESP32_S3_PINOUT: Dict[str, Dict[str, int]] = {
+    "imu_bno055": {"sda": 18, "scl": 46},
+    "encoder_1": {"a": 12, "b": 13},
+    "encoder_2": {"a": 14, "b": 15},
+    "encoder_3": {"a": 3, "b": 21},
+    "bts7960_1": {"rpwm": 4, "lpwm": 5},
+    "bts7960_2": {"rpwm": 7, "lpwm": 6},
+    "bts7960_3": {"rpwm": 11, "lpwm": 10},
+}
 
 
 @dataclass
 class PG45Encoder:
-    """Konversi pulsa rotary encoder PG45 ke kecepatan putar (RPM) dan sudut (derajat)."""
+    """Konversi pulsa quadrature rotary encoder PG45 ke kecepatan putar (RPM) dan sudut (derajat)."""
     ppr_motor: float = 7.0
     gear_ratio: float = 19.2
     quadrature_factor: int = 4
@@ -39,7 +54,7 @@ class BTS7960Command:
 
 
 class BTS7960Driver:
-    """Pemetaan nilai sinyal kendali (-255..255) ke pin RPWM/LPWM driver BTS7960."""
+    """Pemetaan sinyal kendali (-255..255) ke kanal RPWM/LPWM driver BTS7960 (24V Power, 5V Logic)."""
 
     def __init__(self, max_pwm: int = 255, deadband: int = 8) -> None:
         self.max_pwm = max_pwm
@@ -47,8 +62,12 @@ class BTS7960Driver:
         self.enabled = True
 
     def emergency_stop(self) -> BTS7960Command:
+        """Mematikan driver (sinkron dengan Emergency Button pemutus 24V)."""
         self.enabled = False
         return BTS7960Command(rpwm=0, lpwm=0, r_en=False, l_en=False)
+
+    def reset_enable(self) -> None:
+        self.enabled = True
 
     def compute_pwm_channels(self, control_signal: float) -> BTS7960Command:
         if not self.enabled:
@@ -66,7 +85,7 @@ class BTS7960Driver:
 
 
 class PIDController:
-    """Pengendali PID diskrit dengan Integrator Anti-Windup untuk motor PG45 & driver BTS7960."""
+    """Pengendali PID diskrit dengan Integrator Anti-Windup untuk setiap roda PG45 + BTS7960."""
 
     def __init__(
         self,
@@ -126,20 +145,56 @@ class PIDController:
         return max(self.out_min, min(self.out_max, final_output))
 
 
+class MobileBaseController:
+    """Koordinator kendali 3 roda penggerak PG45 + BTS7960 & heading IMU BNO055 pada ESP32-S3."""
+
+    def __init__(self, kp: float = 1.45, ki: float = 0.60, kd: float = 0.08) -> None:
+        self.encoders: List[PG45Encoder] = [PG45Encoder() for _ in range(3)]
+        self.drivers: List[BTS7960Driver] = [BTS7960Driver() for _ in range(3)]
+        self.pids: List[PIDController] = [
+            PIDController(kp=kp, ki=ki, kd=kd) for _ in range(3)
+        ]
+        self.heading_deg: float = 0.0
+        self.estop_active: bool = False
+
+    def trigger_emergency_stop(self) -> List[BTS7960Command]:
+        """Aktif saat Emergency Button (pemutus 24V) ditekan atau kondisi darurat terdeteksi."""
+        self.estop_active = True
+        for pid in self.pids:
+            pid.reset()
+        return [drv.emergency_stop() for drv in self.drivers]
+
+    def step(
+        self,
+        target_rpms: Tuple[float, float, float],
+        delta_ticks: Tuple[int, int, int],
+        dt: float,
+        imu_heading_deg: float = 0.0,
+    ) -> Tuple[List[float], List[BTS7960Command]]:
+        self.heading_deg = imu_heading_deg
+        if self.estop_active:
+            return [0.0, 0.0, 0.0], [drv.emergency_stop() for drv in self.drivers]
+
+        measured_rpms: List[float] = []
+        commands: List[BTS7960Command] = []
+        for idx in range(3):
+            rpm = self.encoders[idx].ticks_to_rpm(delta_ticks[idx], dt)
+            ctrl = self.pids[idx].update(target_rpms[idx], rpm, dt)
+            cmd = self.drivers[idx].compute_pwm_channels(ctrl)
+            measured_rpms.append(rpm)
+            commands.append(cmd)
+        return measured_rpms, commands
+
+
 if __name__ == "__main__":
-    encoder = PG45Encoder()
-    driver = BTS7960Driver()
-    pid = PIDController()
-
-    target_rpm = 120.0
-    measured_ticks = 90  # simulasi pembacaan encoder dalam dt = 0.02 s
-    dt = 0.02
-
-    current_rpm = encoder.ticks_to_rpm(measured_ticks, dt)
-    control_pwm = pid.update(target_rpm, current_rpm, dt)
-    cmd = driver.compute_pwm_channels(control_pwm)
-    print(
-        f"[Robot Trash Sorting] Target={target_rpm:.1f} RPM | "
-        f"PG45={current_rpm:.1f} RPM | PWM={control_pwm:.1f} | "
-        f"BTS7960(RPWM={cmd.rpwm}, LPWM={cmd.lpwm})"
-    )
+    base = MobileBaseController()
+    dt = 0.02  # 50 Hz pada ESP32-S3
+    target_rpms = (120.0, 120.0, -120.0)
+    sample_ticks = (18, 17, -18)  # simulasi pembacaan 3 encoder PG45 dalam 20 ms
+    rpms, cmds = base.step(target_rpms, sample_ticks, dt, imu_heading_deg=45.0)
+    print(f"[Robot Trash Sorting — Mobile Base ESP32-S3] IMU BNO055 Heading={base.heading_deg:.1f} deg")
+    for i, (rpm, cmd) in enumerate(zip(rpms, cmds), start=1):
+        print(
+            f"  Motor PG45 ({i}): Target={target_rpms[i-1]:6.1f} RPM | "
+            f"Terukur={rpm:6.1f} RPM | BTS7960({i}) -> RPWM={cmd.rpwm:3d}, LPWM={cmd.lpwm:3d}"
+        )
