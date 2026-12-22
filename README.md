@@ -27,7 +27,7 @@ Repositori **Monorepo** untuk pengembangan **Robot Trash Sorting** — sebuah *S
     - `Driver_BTS7960 (2)`: `RPWM/LPWM = IO07, IO06`
     - `Driver_BTS7960 (3)`: `RPWM/LPWM = IO11, IO10`
 
-## Struktur Monorepo (Sesuai Contoh 5.2 Modul)
+## Struktur Monorepo 
 ```text
 robot-trash-sorting/
 ├── hardware/                   # Blok diagram sistem, BOM, & konfigurasi pinout ESP32-S3
